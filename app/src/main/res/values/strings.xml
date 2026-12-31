@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AirGesture 抖音专用版</string>
+    <string name="accessibility_service_description">只在抖音的活动窗口内转发上下滑动。使用活动窗口信息确认目标，不读取页面文字。检测到游戏时会自动停用。</string>
+</resources>
