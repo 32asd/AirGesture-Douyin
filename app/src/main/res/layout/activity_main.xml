@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="22dp">
+        <TextView style="@style/Copy"
+            android:text="AIRGESTURE    /    抖音专用版"
+            android:letterSpacing="0.08"
+            android:textColor="#78E6CB"
+            android:textSize="12sp" />
+        <TextView style="@style/Copy"
+            android:text="隔空翻页"
+            android:layout_marginTop="8dp"
+            android:textColor="#F2F6FF"
+            android:textStyle="bold"
+            android:textSize="28sp" />
+        <TextView style="@style/Copy"
+            android:id="@+id/status"
+            android:layout_marginVertical="14dp"
+            android:textColor="#D4E4F8"
+            android:textSize="16sp" />
+        <com.airgesture.detector.HandOverlayView
+            android:id="@+id/hand"
+            android:layout_width="match_parent"
+            android:layout_height="232dp"
+            android:visibility="gone"
+            android:background="@drawable/camera_card_bg" />
+        <TextView style="@style/Copy"
+            android:id="@+id/stats"
+            android:gravity="center"
+            android:textSize="12sp" />
+        <Button
+            android:id="@+id/enable"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:backgroundTint="#78E6CB"
+            android:textColor="#09291F"
+            android:textSize="16sp" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginVertical="20dp"
+            android:orientation="vertical"
+            android:padding="18dp"
+            android:background="@drawable/card_bg">
+            <TextView style="@style/Copy"
+                android:text="↑   下一条"
+                android:textSize="17sp"
+                android:textColor="#F2F6FF" />
+            <TextView style="@style/Copy"
+                android:layout_marginTop="5dp"
+                android:text="手背朝屏幕，指尖向下。等上箭头出现，快速向上翻腕。" />
+            <TextView style="@style/Copy"
+                android:layout_marginTop="18dp"
+                android:text="↓   上一条"
+                android:textSize="17sp"
+                android:textColor="#F2F6FF" />
+            <TextView style="@style/Copy"
+                android:layout_marginTop="5dp"
+                android:text="掌心朝屏幕，指尖向上。等下箭头出现，快速向下翻腕。" />
+        </LinearLayout>
+        <TextView style="@style/Copy"
+            android:text="在这里试挥只会显示结果。切到抖音正式版后，挥手会在当前页面滑动。浏览评论或私信时建议关闭手势。"/>
+        <TextView style="@style/Copy"
+            android:layout_marginTop="10dp"
+            android:text="无障碍服务用于核对前台应用、窗口边界和发送滑动。画面只在本机处理。"/>
+        <Button
+            android:id="@+id/stop"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="16dp"
+            android:backgroundTint="#322229"
+            android:textColor="#FFAAA4"
+            android:text="停用无障碍服务" />
+        <TextView style="@style/Copy"
+            android:id="@+id/credit"
+            android:textSize="11sp"
+            android:gravity="center"
+            android:layout_marginTop="18dp"/>
+    </LinearLayout>
+</ScrollView>
