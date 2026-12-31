@@ -55,7 +55,7 @@
                 android:textColor="#F2F6FF" />
             <TextView style="@style/Copy"
                 android:layout_marginTop="5dp"
-                android:text="手背朝屏幕，指尖向下。等上箭头出现，快速向上翻腕。" />
+                android:text="张开手掌正对镜头，拇指和食指尖捏一下，0.7 秒内松开。" />
             <TextView style="@style/Copy"
                 android:layout_marginTop="18dp"
                 android:text="↓   上一条"
@@ -63,10 +63,13 @@
                 android:textColor="#F2F6FF" />
             <TextView style="@style/Copy"
                 android:layout_marginTop="5dp"
-                android:text="掌心朝屏幕，指尖向上。等下箭头出现，快速向下翻腕。" />
+                android:text="同样捏住拇指和食指，保持约 0.7 秒再松开。" />
+            <TextView style="@style/Copy"
+                android:layout_marginTop="18dp"
+                android:text="要点：手掌张开、五指分开，顶部显示“已就绪”才能捏。手离镜头 30–70 厘米，光线别太暗。" />
         </LinearLayout>
         <TextView style="@style/Copy"
-            android:text="在这里试挥只会显示结果。切到抖音正式版后，挥手会在当前页面滑动。浏览评论或私信时建议关闭手势。"/>
+            android:text="在这里试捏只会显示结果。切到抖音正式版后，捏合会在当前页面滑动。浏览评论或私信时建议关闭手势。"/>
         <TextView style="@style/Copy"
             android:layout_marginTop="10dp"
             android:text="无障碍服务用于核对前台应用、窗口边界和发送滑动。画面只在本机处理。"/>

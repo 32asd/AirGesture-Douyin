@@ -17,7 +17,8 @@ internal class WaveTracker {
         private const val ARM_MS = 100L
         private const val HOLD_MS = 700L
         private const val CANCEL_MS = 2000L
-        private const val MIN_OPEN = 0.55f
+        /** 张开度下限：拇指尖到食指尖 / 手掌长。手没张很开也能进入待定。 */
+        const val MIN_OPEN = 0.45f
     }
 
     var ready = 0

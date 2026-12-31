@@ -22,6 +22,7 @@ import android.widget.Toast
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.airgesture.detector.HandOverlayView
+import com.airgesture.detector.Probe
 import com.airgesture.service.AirGestureService
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult
 
@@ -31,8 +32,7 @@ class MainActivity : Activity() {
     private lateinit var overlay: HandOverlayView
     private lateinit var stats: TextView
     private var holdUntil = 0L
-    private var totalMs = 0L
-    private var samples = 0
+    private var statsAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -106,8 +106,8 @@ class MainActivity : Activity() {
         overlay.visibility = if (active) View.VISIBLE else View.GONE
         overlay.update(null)
         stats.text = ""
-        samples = 0
-        totalMs = 0
+        statsAt = 0
+        Probe.reset()
         holdUntil = 0
     }
 
@@ -121,16 +121,12 @@ class MainActivity : Activity() {
             status.text = when {
                 ready < 0 -> "已就绪  ·  捏一下松开 = 下一条 ↑"
                 ready > 0 -> "现在松开 = 上一条 ↓"
-                result?.landmarks().isNullOrEmpty() -> "未看到手  ·  请靠近或补光"
-                else -> "张开手掌对着镜头"
+                else -> "请把手放在画面中央"
             }
         }
-        if (result == null) return
-        totalMs += elapsed
-        if (++samples == 10) {
-            stats.text = "最近 10 次预览平均耗时  ${totalMs / samples} ms"
-            totalMs = 0
-            samples = 0
+        if (now - statsAt >= 150) {
+            statsAt = now
+            stats.text = Probe.line() + "\n回调 ${elapsed}ms"
         }
     }
 }
