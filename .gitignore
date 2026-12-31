@@ -1,0 +1,25 @@
+# Gradle / build output
+build/
+app/build/
+.gradle/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+!/apks/AirGesture-Douyin-1.1.8-lite-arm64.apk
+*.aab
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Local machine configuration
+local.properties
+keystore.properties
+*.jks
+*.keystore
+
+# OS
+.DS_Store
+Thumbs.db
