@@ -64,7 +64,7 @@ internal class CameraManager(
     private fun bind() {
         val cameras = provider ?: return
         if (analysis != null || session == null || closed) return
-        val resolution = ResolutionStrategy(Size(256, 192),
+        val resolution = ResolutionStrategy(Size(640, 480),
             ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
         val stream = ImageAnalysis.Builder()
             .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(resolution).build())
@@ -86,6 +86,8 @@ internal class CameraManager(
                     main.execute {
                         if (session === token && SystemClock.elapsedRealtime() - start <= 220) {
                             output(direction, ready, result, start)
+                        } else if (direction != 0) {
+                            Log.w("AirGesture", "结果超时已丢弃")
                         }
                     }
                 }

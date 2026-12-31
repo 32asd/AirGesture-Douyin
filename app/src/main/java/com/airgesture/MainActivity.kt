@@ -100,7 +100,7 @@ class MainActivity : Activity() {
             active -> "预览中  ·  请把一只手放在画面中央"
             !camera -> "相机仅用于在本机识别手势"
             !connected -> "请在无障碍设置中启用本应用"
-            else -> "已就绪  ·  开启后可在这里试挥"
+            else -> "已就绪  ·  开启后可在这里试手势"
         }
         findViewById<View>(R.id.stop).visibility = if (connected) View.VISIBLE else View.GONE
         overlay.visibility = if (active) View.VISIBLE else View.GONE
@@ -119,10 +119,10 @@ class MainActivity : Activity() {
             holdUntil = now + 650
         } else if (now >= holdUntil) {
             status.text = when {
-                ready < 0 -> "已就绪  ·  向上挥 ↑"
-                ready > 0 -> "已就绪  ·  向下挥 ↓"
+                ready < 0 -> "已就绪  ·  捏一下松开 = 下一条 ↑"
+                ready > 0 -> "现在松开 = 上一条 ↓"
                 result?.landmarks().isNullOrEmpty() -> "未看到手  ·  请靠近或补光"
-                else -> "手指朝上或朝下，稍停一下"
+                else -> "张开手掌对着镜头"
             }
         }
         if (result == null) return

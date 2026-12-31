@@ -15,20 +15,36 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import android.view.WindowManager
+import android.widget.Toast
 import com.airgesture.detector.WaveTracker
 
 internal class GestureExecutor(private val service: AccessibilityService) {
+    companion object {
+        /** 诊断开关：true 时每次滑动都弹 Toast，用于区分“系统没滑动”和“抖音没翻页”。正式使用请改回 false。 */
+        const val DIAG = true
+    }
+
     private var last = -WaveTracker.COOLDOWN_MS
     private var pending: GestureDescription? = null
+
+    private var toast: Toast? = null
+
+    private fun note(text: String) {
+        Log.d("AirGesture", text)
+        if (!DIAG) return
+        toast?.cancel()
+        toast = Toast.makeText(service, text, Toast.LENGTH_SHORT).also { it.show() }
+    }
 
     private val callback = object : AccessibilityService.GestureResultCallback() {
         override fun onCompleted(gesture: GestureDescription) {
             if (pending === gesture) pending = null
+            note("系统已执行滑动")
         }
 
         override fun onCancelled(gesture: GestureDescription) {
             if (pending === gesture) pending = null
-            Log.w("AirGesture", "Swipe cancelled")
+            note("滑动被系统取消")
         }
     }
 
@@ -53,12 +69,17 @@ internal class GestureExecutor(private val service: AccessibilityService) {
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0L, 85L)).build()
         val now = SystemClock.elapsedRealtime()
-        if (now - start > 220L) return
+        if (now - start > 220L) {
+            note("超时 ${now - start}ms，未滑动")
+            return
+        }
         try {
             if (service.dispatchGesture(gesture, callback, null)) {
                 last = now
                 pending = gesture
                 Log.d("AirGesture", "frameToSubmitMs=${now - start}")
+            } else {
+                note("系统拒绝滑动")
             }
         } catch (e: IllegalStateException) {
             Log.w("AirGesture", "Service unavailable", e)

@@ -77,77 +77,135 @@ private class Frame(val w: Int, val h: Int, val rotation: Int, val step: Int, pa
     }
 }
 
-private fun gestures() {
-    for (sign in listOf(-1, 1)) {
-        val tracker = WaveTracker()
-        var time = 0L
-        fun feed(tip: Float, gap: Long = 40, x: Float = .5f, span: Float = .2f): Int {
-            time += gap
-            val axis = if (tip > .08f) 1 else if (tip < -.08f) -1 else 0
-            return tracker.update(time, x, .5f, tip * sign, span, axis * sign)
-        }
-        fun arm() {
-            repeat(3) { check(feed(.34f) == 0) }
-            check(tracker.ready == -sign)
-        }
-        arm()
-        repeat(12) { check(feed(.33f, x = .3f + it * .03f) == 0) }
-        check(feed(.10f) == 0)
-        check(feed(-.2f) == -sign)
-        repeat(4) { check(feed(-.30f) == 0) }
-        check(feed(-.08f) == 0 && feed(.22f) == 0)
-        check(tracker.ready == 0)
-        tracker.clear()
-        arm()
-        check(feed(.12f) == 0 && feed(-.19f) == 0) // cooldown
-        tracker.clear()
-        time += 1500
-        arm()
-        check(feed(.08f) == 0 && feed(-.18f, gap = 260) == 0)
-        tracker.clear()
-        arm()
-        check(feed(-.38f, gap = 12) == 0 && tracker.ready == 0)
-        arm()
-        check(feed(.13f, span = .01f) == 0 && tracker.ready == 0)
-        arm()
-        for (i in 1..18) check(feed(.34f - i * .04f) == 0)
-        tracker.clear()
-        arm()
-        check(feed(.08f) == 0 && feed(-.18f) == -sign)
-        repeat(17) { check(feed(-.34f) == 0) }
-        check(tracker.ready == sign)
-        check(feed(-.11f) == 0 && feed(.21f) == sign)
-        tracker.clear()
-        repeat(10000) {
-            check(feed(.31f + (it % 5 - 2) * .009f) == 0)
+/** 捏合手势回放：gap = 拇指尖到食指尖距离 / 手掌长度（张开手实测约 1.0–1.3）。 */
+private class Replay(private val step: Long = 33L) {
+    val tracker = WaveTracker()
+    var now = 0L
+    val fired = mutableListOf<Int>()
+
+    fun frame(gap: Float, others: Boolean = true): Int {
+        now += step
+        val result = tracker.update(now, gap, others)
+        if (result != 0) fired.add(result)
+        return result
+    }
+
+    fun hold(gap: Float, ms: Long, others: Boolean = true) {
+        var elapsed = 0L
+        while (elapsed < ms) {
+            frame(gap, others)
+            elapsed += step
         }
     }
-    println("Bidirectional gesture replays passed, including 20000 jitter frames")
+
+    fun arm() {
+        hold(1.10f, 150)
+        check(tracker.ready == -1) { "张开手 150ms 后应就绪，实际 ${tracker.ready}" }
+    }
+}
+
+private fun gestures() {
+    // 1. 张开 → 捏两帧 → 松开两帧 = 下一条
+    Replay().apply {
+        arm()
+        check(frame(0.10f) == 0 && frame(0.10f) == 0)
+        check(frame(1.10f) == 0) { "松开的第 1 帧不应触发" }
+        check(frame(1.10f) == -1) { "松开的第 2 帧应触发下一条" }
+        check(tracker.ready == 0)
+        check(fired == listOf(-1))
+    }
+
+    // 2. 触发后 480ms 冷却内再张开不会重新就绪
+    Replay().apply {
+        arm()
+        frame(0.10f); frame(0.10f); frame(1.10f)
+        check(frame(1.10f) == -1)
+        hold(1.10f, 200)
+        check(tracker.ready == 0) { "冷却期内不应重新就绪" }
+        hold(1.10f, 400)
+        check(tracker.ready == -1) { "冷却结束后应重新就绪" }
+    }
+
+    // 3. 捏住超过 700ms 再松开 = 上一条
+    Replay().apply {
+        arm()
+        frame(0.10f); frame(0.10f)
+        hold(0.10f, 760)
+        check(tracker.ready == 1) { "捏合保持 700ms 后应变为上一条，实际 ${tracker.ready}" }
+        check(frame(1.10f) == 0)
+        check(frame(1.10f) == 1)
+        check(fired == listOf(1))
+    }
+
+    // 4. 捏住超过 2000ms 视为卡住，直接取消，松开不触发
+    Replay().apply {
+        arm()
+        frame(0.10f); frame(0.10f)
+        hold(0.10f, 2200)
+        check(tracker.ready == 0)
+        repeat(3) { check(frame(1.10f) == 0) }
+        check(fired.isEmpty()) { "超时后不应触发，实际 $fired" }
+    }
+
+    // 5. 单帧捏合抖动必须作废
+    Replay().apply {
+        arm()
+        frame(0.10f)
+        frame(1.10f)
+        repeat(4) { check(frame(1.10f) == 0) }
+        check(tracker.ready == -1) { "单帧抖动后应仍在等待捏合" }
+        check(fired.isEmpty())
+    }
+
+    // 6. 丢手超过 350ms 清空状态
+    Replay().apply {
+        arm()
+        now += 400
+        tracker.miss(now)
+        check(tracker.ready == 0) { "丢手超过 350ms 应清零" }
+    }
+
+    // 7. 其余三指没有两根伸直 → 不算
+    Replay().apply {
+        hold(1.10f, 400, others = false)
+        check(tracker.ready == 0)
+        repeat(4) { check(frame(0.10f, others = false) == 0) }
+        check(fired.isEmpty())
+    }
+
+    // 8. 张开手抖动 20000 帧不应误触发
+    Replay(step = 16L).apply {
+        repeat(20000) { i ->
+            val gap = 0.55f + (i % 7) * 0.09f
+            frame(gap)
+        }
+        check(fired.isEmpty()) { "抖动不应触发，实际 $fired" }
+    }
+
+    println("Pinch replay passed: direction, cooldown, hold, cancel, jitter, lost-hand, curled fingers")
+}
+
+private fun intervals() {
+    for (step in listOf(16L, 33L, 42L, 50L, 67L)) {
+        val replay = Replay(step)
+        var hits = 0
+        repeat(3) {
+            replay.hold(1.10f, 200)
+            check(replay.tracker.ready == -1)
+            repeat(2) { replay.frame(0.10f) }
+            repeat(3) { if (replay.frame(1.10f) != 0) hits++ }
+            replay.hold(1.10f, 520)
+        }
+        check(hits == 3) { "帧间隔 ${step}ms 时应每轮精确触发一次，实际 $hits" }
+        check(replay.fired.all { it == -1 })
+    }
+    println("Five frame intervals passed, one fire per cycle")
 }
 
 private var sink = 0
 fun main() {
     gestures()
-    for (gap in listOf(16L, 33L, 42L, 50L, 67L)) {
-        for (sign in listOf(-1, 1)) {
-            val tracker = WaveTracker()
-            var time = 0L
-            fun sample(ty: Float): Int {
-                time += gap
-                val axis = if (ty > .08f) sign else if (ty < -.08f) -sign else 0
-                return tracker.update(time, .5f, .5f, ty * sign, .2f, axis)
-            }
-            while (time < 200) check(sample(.34f) == 0)
-            check(tracker.ready == -sign)
-            var hits = 0
-            for (i in 1..12) {
-                val result = sample(maxOf(-.34f, .34f - .004f * gap * i))
-                if (result != 0) { check(result == -sign); hits++ }
-            }
-            check(hits == 1)
-        }
-    }
-    println("Five frame intervals passed in both directions")
+    intervals()
     var count = 0
     for (w in listOf(1, 2, 7, 16, 255, 320)) for (rotation in 0..270 step 90)
         for (step in 1..2) for (pad in listOf(0, 9)) for (offset in listOf(0, 3)) {

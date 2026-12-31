@@ -188,6 +188,9 @@ class AirGestureService : AccessibilityService() {
         if (direction == 0 && ready == 0) return
         val bounds = Rect()
         if (foreground(bounds) != DOUYIN || bounds.isEmpty) {
+            if (direction != 0 && GestureExecutor.DIAG) {
+                Toast.makeText(this, "当前窗口不是抖音，未滑动", Toast.LENGTH_SHORT).show()
+            }
             select(null)
             syncWindow(true)
             return

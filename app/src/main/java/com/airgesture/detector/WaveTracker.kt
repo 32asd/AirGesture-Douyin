@@ -6,113 +6,88 @@
 
 package com.airgesture.detector
 
-import kotlin.math.abs
-import kotlin.math.hypot
-
-/** Camera coordinates grow downward. A negative result means "next video". */
+/**
+ * 捏合手势：张开手 -> 拇指食指捏一下（OK 手势）-> 松开。
+ * ready: 0 未就绪；-1 松开=下一条；+1（捏住超过 HOLD_MS）松开=上一条。
+ */
 internal class WaveTracker {
     companion object {
         const val COOLDOWN_MS = 480L
-        private const val MAX_GAP_MS = 180L
-        private const val ARM_MS = 64L
-        private const val REVERSE_HOLD_MS = 580L
+        private const val MAX_GAP_MS = 350L // 容忍短暂丢帧
+        private const val ARM_MS = 100L
+        private const val HOLD_MS = 700L
+        private const val CANCEL_MS = 2000L
+        private const val MIN_OPEN = 0.55f
     }
 
     var ready = 0
         private set
     private var previousAt = -1L
     private var lastFire = -COOLDOWN_MS
-    private var lastDirection = 0
-    private var start = 0L
-    private var samples = 0
-    private var facing = 0
-    private var palmX = 0f
-    private var palmY = 0f
-    private var anchor = 0f
-    private var lastTip = 0f
-    private var lastSpan = 0f
-    private var armSpan = 0f
-    private var movingAt = -1L
-    private var movementFrames = 0
+    private var openSince = -1L
+    private var openFrames = 0
+    private var openGap = 0f // 本次张开时的指尖距离，用来适应不同的手
+    private var pinchSince = -1L
+    private var pinchFrames = 0
+    private var releaseFrames = 0
 
     fun clear() {
-        previousAt = -1
         ready = 0
-        samples = 0
-        movingAt = -1
-        movementFrames = 0
+        previousAt = -1
+        openSince = -1
+        openFrames = 0
+        openGap = 0f
+        pinchSince = -1
+        pinchFrames = 0
+        releaseFrames = 0
     }
 
-    /**
-     * tip = median vertical fingertip position relative to the wrist, in image widths.
-     * axis = direction voted by at least two extended fingers, or 0 during a turn.
-     * All times are monotonic. Losing the hand does not cancel the refractory interval.
-     */
-    fun update(now: Long, x: Float, y: Float, tip: Float, span: Float, axis: Int): Int {
-        val dt = now - previousAt
-        if (previousAt >= 0 && dt <= 0) return 0
-        if (previousAt < 0 || dt > MAX_GAP_MS) clear()
-        if (!tip.isFinite() || !x.isFinite() || !y.isFinite() || span !in 0.05f..0.55f ||
-            (previousAt >= 0 && (abs(tip - lastTip) > 0.015f * dt ||
-                abs(lastSpan - span) > lastSpan * 0.8f))
-        ) {
-            clear()
-            return 0
-        }
-        val step = tip - lastTip
-        lastTip = tip
-        lastSpan = span
+    /** 没看到手：短暂丢失不清状态。 */
+    fun miss(now: Long) {
+        if (previousAt >= 0 && now - previousAt > MAX_GAP_MS) clear()
+    }
+
+    /** gap = 拇指尖到食指尖距离 / 手掌长度；others = 另外三指至少两根伸直。 */
+    fun update(now: Long, gap: Float, others: Boolean): Int {
+        miss(now)
+        if (!gap.isFinite() || !others) return 0
         previousAt = now
         if (ready == 0) {
-            if (axis == 0 || span < 0.10f || abs(tip) < 0.08f) {
-                samples = 0
+            if (gap < MIN_OPEN || now - lastFire < COOLDOWN_MS) {
+                openSince = -1
+                openFrames = 0
+                openGap = 0f
                 return 0
             }
-            if (samples == 0 || axis != facing || abs(anchor - tip) > 0.045f ||
-                hypot(x - palmX, y - palmY) > 0.09f
-            ) {
-                facing = axis
-                start = now
-                anchor = tip
-                palmX = x
-                palmY = y
-                samples = 0
-            }
-            samples++
-            // A return stroke must not become a "previous" gesture.
-            val reverse = lastDirection == axis && now - lastFire < 1200
-            val dwell = if (reverse) REVERSE_HOLD_MS else ARM_MS
-            if (samples >= 3 && now - start >= dwell) {
-                ready = -axis
-                anchor = tip
-                armSpan = span
-                start = now
+            if (openSince < 0) openSince = now
+            openGap = maxOf(openGap, gap)
+            if (++openFrames >= 2 && now - openSince >= ARM_MS) ready = -1
+            return 0
+        }
+        val pinched = gap < (openGap * 0.40f).coerceIn(0.30f, 0.40f)
+        val released = gap > (openGap * 0.60f).coerceIn(0.50f, 0.60f)
+        if (pinchFrames < 2) { // 必须连续两帧，单帧误判直接作废
+            if (pinched) {
+                if (pinchFrames == 0) pinchSince = now
+                pinchFrames++
+            } else {
+                pinchFrames = 0
             }
             return 0
         }
-
-        val travel = (tip - anchor) * ready
-        if (now - start > 3000 || travel < -0.20f ||
-            (movingAt >= 0 && now - movingAt > 280)
-        ) {
+        if (now - pinchSince > CANCEL_MS) {
             clear()
-            return 0
+        } else if (released) {
+            if (++releaseFrames >= 2) {
+                val direction = ready
+                clear()
+                lastFire = now
+                return direction
+            }
+        } else {
+            releaseFrames = 0
+            if (pinched && now - pinchSince >= HOLD_MS) ready = 1
         }
-        if (travel < 0.035f) {
-            movingAt = -1
-            movementFrames = 0
-            return 0
-        }
-        if (movingAt < 0) movingAt = now - dt
-        if (step * ready > 0.012f) movementFrames++
-        if (axis != ready || travel < maxOf(0.12f, armSpan) || movementFrames < 2) return 0
-
-        val speed = travel * 1000f / (now - movingAt).coerceAtLeast(1L) / armSpan
-        val direction = ready
-        clear()
-        if (speed < (if (direction < 0) 9f else 9.8f) || now - lastFire < COOLDOWN_MS) return 0
-        lastDirection = direction
-        lastFire = now
-        return direction
+        return 0
     }
 }

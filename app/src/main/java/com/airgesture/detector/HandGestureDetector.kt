@@ -17,8 +17,8 @@ import com.google.mediapipe.tasks.core.Delegate
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult
-import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.sqrt
 
 /** Owned by one analyzer thread, including GPU initialization and destruction. */
 internal class HandGestureDetector(private val context: Context) {
@@ -100,8 +100,8 @@ internal class HandGestureDetector(private val context: Context) {
             return
         }
         if (SystemClock.elapsedRealtime() - arrival > 220L) {
-            reset()
-            emit(0, 0, null, arrival)
+            Log.w("AirGesture", "识别超时 ${SystemClock.elapsedRealtime() - arrival}ms")
+            tracker.miss(arrival)
             return
         }
         val direction = track(result, c.outHeight.toFloat() / c.outWidth, arrival)
@@ -115,33 +115,31 @@ internal class HandGestureDetector(private val context: Context) {
 
     private fun track(result: HandLandmarkerResult, aspect: Float, now: Long): Int {
         val hand = result.landmarks().firstOrNull()
-        if (hand == null || hand.size < 21) return lost()
-        val wrist = hand[0]
-        val x = (wrist.x() + hand[5].x() + hand[17].x()) / 3
-        val y = (wrist.y() + hand[5].y() + hand[17].y()) / 3
-        if (x !in 0.05f..0.95f || y !in 0.05f..0.95f) return lost()
-        fun dx(i: Int) = hand[i].x() - wrist.x()
-        fun dy(i: Int) = (hand[i].y() - wrist.y()) * aspect
-        val span = hypot(dx(9), dy(9))
-        if (span >= .1f) activeUntil = now + 550
-        val pinch = hypot(dx(4) - dx(8), dy(4) - dy(8)) < .20f * span
-        if (pinch && tracker.ready == 0) return lost()
-        var vote = 0
-        for (i in 8..16 step 4) {
-            val length = abs(dy(i))
-            if (length > .08f && length > abs(dx(i)) * 1.15f &&
-                (tracker.ready != 0 || length > span * 1.15f)
-            ) vote += if (dy(i) > 0f) 1 else -1
+        if (hand == null || hand.size < 21) return lost(now)
+        fun d(a: Int, b: Int) =
+            hypot(hand[a].x() - hand[b].x(), (hand[a].y() - hand[b].y()) * aspect)
+        val x = (hand[0].x() + hand[5].x() + hand[17].x()) / 3
+        val y = (hand[0].y() + hand[5].y() + hand[17].y()) / 3
+        if (x !in 0.05f..0.95f || y !in 0.05f..0.95f) return lost(now)
+        val palm = maxOf(d(0, 9), d(5, 17) * 1.3f)
+        if (palm !in 0.08f..0.60f) return lost(now)
+        activeUntil = now + 550
+        // 用三维坐标算比例，手掌倾斜时不容易误判
+        val world = result.worldLandmarks().firstOrNull()
+        if (world == null || world.size < 21) return lost(now)
+        fun w(a: Int, b: Int): Float {
+            val dx = world[a].x() - world[b].x()
+            val dy = world[a].y() - world[b].y()
+            val dz = world[a].z() - world[b].z()
+            return sqrt(dx * dx + dy * dy + dz * dz)
         }
-        val a = dy(8)
-        val b = dy(12)
-        val c = dy(16)
-        val tip = maxOf(minOf(a, b), minOf(maxOf(a, b), c))
-        return tracker.update(now, x, y * aspect, tip, span, vote / 2)
+        val size = maxOf(w(0, 9), w(5, 17) * 1.3f)
+        val others = intArrayOf(12, 16, 20).count { w(0, it) > w(0, it - 2) * 1.15f } >= 2
+        return tracker.update(now, w(4, 8) / size, others)
     }
 
-    private fun lost(): Int {
-        tracker.clear()
+    private fun lost(now: Long): Int {
+        tracker.miss(now)
         return 0
     }
 
